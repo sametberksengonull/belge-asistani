@@ -16,8 +16,16 @@ if (!API_URL || !API_KEY) {
 
 const klasor = process.argv[2] ?? "ornek-belgeler";
 const dosyalar = (await readdir(klasor)).filter((f) => /\.(md|txt)$/i.test(f) && !/^readme/i.test(f));
+const headers = { Authorization: `Bearer ${API_KEY}` };
+
+// Aynı adla zaten yüklenmiş belgeler atlanır (betik tekrar çalıştırılınca kopya oluşmasın)
+const mevcut = new Set((await (await fetch(`${API_URL}/documents`, { headers })).json()).map((d) => d.name));
 
 for (const dosya of dosyalar) {
+  if (mevcut.has(parse(dosya).name)) {
+    console.log(`${dosya}: atlandı (zaten yüklü)`);
+    continue;
+  }
   const text = await readFile(join(klasor, dosya), "utf8");
   const res = await fetch(`${API_URL}/documents`, {
     method: "POST",

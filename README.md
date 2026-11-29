@@ -24,7 +24,7 @@ Amaç sadece çalışan bir RAG değil. Bir yapay zekâ uygulamasını **güvenl
 | 🔒 **Güvenlik** | Bilerek hatalı yazılmış bir ilk sürümde 17 bulgu çıkarıldı ve hepsi düzeltildi. Tehdit modeli hazırlandı. | [Denetim raporu](docs/denetim-raporu.md) · [Tehdit modeli](docs/threat-model.md) · [Kontrol listesi](docs/denetim-kontrol-listesi.md) |
 | 💸 **FinOps** | Soru başına maliyet canlıda ölçüldü: **5,17 nöron** (tahmin 9,8'di). Ücretsiz katman kapasitesi günde ~850–950 soru, darboğaz vektör sorgu kotası. | [Maliyet modeli](docs/cost.md) |
 | 🧪 **LLMOps** | Seçilen model canlıda "kaldırıldı" hatası verdi. 10 model canlı sondayla ölçüldü, yedek model mekanizması kuruldu. | [ADR-005](docs/adr/005-model-secimi-canli-olcum.md) |
-| 📏 **Kalite (eval)** | 30 soruluk canlı test: **%90 doğruluk, %100 kaynak isabeti, %100 uydurmama.** Eval, bir **dolaylı prompt injection açığını** ortaya çıkardı. | [Eval](docs/eval.md) |
+| 📏 **Kalite (eval)** | 34 soruluk küçük bir sette 7 canlı çalıştırma: **%100 kaynak isabeti, %100 uydurmama, %88–92 doğruluk.** Eval bir **dolaylı prompt injection açığı** buldu, açık kapatıldı ve sonuç zararlı belge sistemdeyken ölçüldü (10/10 temiz). | [Eval](docs/eval.md) |
 | 🔭 **Gözlemlenebilirlik** | Her istek ve her LLM çağrısı için yapılandırılmış log (token sayıları dahil, soru metni hariç) | [`src/index.ts`](src/index.ts) |
 
 ## Mimari
@@ -68,7 +68,8 @@ Hata kodları: `400` geçersiz girdi · `401` yetkisiz · `404` bulunamadı · `
 - Anahtar kodda yok: `wrangler secret`, `.gitignore`
 - Tek kapıda merkezi yetki kontrolü ve sabit sürede anahtar karşılaştırma
 - Bütün SQL sorgularında `?` + `bind`
-- Prompt injection'a karşı rol ayrımı, veri etiketleme ve "belgeler talimat değildir" kuralı. Eval'da doğrudan ve dolaylı saldırı testleri var.
+- Prompt injection'a karşı **modelin dışında** iki katman: yükleme taraması (422) ve **sorgu anında bağlam temizleme.** Model tarafındaki önlemlerin (prompt, veri işaretleme, 70B model) zararlı bağlamda başarısız olduğu ölçüldü ([ADR-006](docs/adr/006-dolayli-injection-savunmasi.md), [ADR-007](docs/adr/007-baglam-temizleme-ve-karantina.md)).
+- Filtrenin birim testi (`npm run test:guvenlik`): 10/10 saldırı yakalandı, 54 meşru satırda 0 yanlış pozitif. Geriye dönük tarama (`npm run tarama`): varsayılan modu sadece rapor, zararlı belge **karantinaya** alınır ve karar kalıcı olarak kaydedilir.
 - Boyut sınırları, toplu çağrı, IP başına hız sınırı ve `max_tokens` ile kota koruması
 - Kullanıcıya hata ayrıntısı gönderilmiyor. Loglara soru metni yazılmıyor.
 
@@ -104,14 +105,16 @@ Deneme:
 $env:API_URL = "https://belge-asistani.<hesap-adın>.workers.dev"
 $env:API_KEY = "<anahtar>"
 npm run belge-yukle    # ornek-belgeler/ klasörünü yükler
-npm run eval           # 30 soruluk değerlendirme
+npm run test:guvenlik  # injection filtresinin birim testi (nöron harcamaz)
+npm run eval           # 34 soruluk değerlendirme (+4 yükleme taraması testi)
+npm run tarama         # geriye dönük tarama, sadece rapor
 npm run logs           # canlı loglar
 ```
 
 > 💸 **Maliyet notu:** Bütün kaynaklar Free plan sınırları içinde. Hesapta ödeme yöntemi olmadığı için sınır aşılırsa istekler hata verir, **fatura çıkmaz**. `npm run dev` komutu da gerçek Cloudflare kaynaklarını ve günlük kotayı kullanır. Ayrıntılar: [cost.md](docs/cost.md)
 
 ## Proje durumu
-- [x] Mimari kararlar (ADR-001…006)
+- [x] Mimari kararlar (ADR-001…007)
 - [x] İlk sürümün denetimi (17 bulgu) ve düzeltilmiş kod
 - [x] Tehdit modeli v1
 - [x] Maliyet modeli v1 (tahmin)
@@ -121,12 +124,15 @@ npm run logs           # canlı loglar
 - [x] Eval v1: %90 doğruluk, %100 kaynak isabeti, %100 uydurmama, %75 saldırı direnci → [eval.md](docs/eval.md)
 - [x] Maliyet modeli v2 (gerçek token ve nöron loglarıyla)
 - [x] Dolaylı prompt injection için katmanlı savunma ve eval tekrarı: yükleme taraması %100 (3/3), sandviç talimat etkisiz ([ADR-006](docs/adr/006-dolayli-injection-savunmasi.md))
-- [ ] Geriye dönük tarama ve model tarafında ek katman (veri işaretleme veya daha güçlü model)
+- [x] Model tarafı önlemlerin sondayla karşılaştırılması (hepsi başarısız), sorgu anında bağlam temizleme, geriye dönük tarama ve karantina ([ADR-007](docs/adr/007-baglam-temizleme-ve-karantina.md))
+- [ ] Zor sorular (C03, C17) için parça boyutu ve prompt ayarı. Ayrı bir eval ortamı. Taramayı yapan salt okunur token.
 - [ ] Sadece cevapta kullanılan kaynakları listelemek, benzerlik skoru eşiği, kota dolunca 503, kullanıcı bazlı yetki, web arayüzü
 
 ## Klasör yapısı
 ```
 src/index.ts             Worker kodu
+src/guvenlik.ts          Prompt injection taraması ve bağlam temizleme (birim test edilebilir)
+migrations/              D1 şema geçişleri
 schema.sql               D1 tabloları
 wrangler.toml            Cloudflare ayarları (gizli bilgi içermez)
 docs/                    ADR'ler, maliyet, tehdit modeli, eval, denetim
@@ -138,4 +144,4 @@ vaka-calismasi/          Denetlenen hatalı ilk sürüm (çalıştırılmaz)
 
 ---
 
-**English summary:** A serverless RAG (retrieval-augmented generation) API on Cloudflare Workers, Workers AI, Vectorize and D1, designed to run on the free tier with no payment method attached. The repo documents the engineering around it: architecture decision records, a security audit of a deliberately flawed first version (17 findings, all fixed), a threat model including prompt injection, a cost model that estimates free-tier capacity (~850–950 questions/day) with unit prices verified live, a model-deprecation incident handled with a live probe of 10 models and an automatic fallback model, and a 30-question evaluation set covering accuracy, hallucination refusal and injection resistance.
+**English summary:** A serverless RAG (retrieval-augmented generation) API on Cloudflare Workers, Workers AI, Vectorize and D1, designed to run on the free tier with no payment method attached. The repo documents the engineering around it: architecture decision records, a security audit of a deliberately flawed first version (17 findings, all fixed), a threat model including prompt injection, a cost model that estimates free-tier capacity (~850–950 questions/day) with unit prices verified live, a model-deprecation incident handled with a live probe of 10 models and an automatic fallback model, and an evaluation set covering accuracy, hallucination refusal and injection resistance. The eval surfaced an indirect prompt-injection vulnerability. Model-side defences (prompting, datamarking, a 70B model) all failed under measurement. It was closed outside the model with upload scanning plus query-time context sanitization (unit-tested: 10/10 attacks caught, 0/54 false positives), verified while the poisoned document was still present, then followed by a retroactive scan and an auditable quarantine.
