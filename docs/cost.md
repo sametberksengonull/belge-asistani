@@ -54,7 +54,7 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 | Servis | Ücretsiz sınır | Bizim kullanımımız |
 |---|---|---|
 | Workers istekleri | 100.000 / gün | Soru başına 1 istek |
-| Workers CPU | 10 ms / istek | Büyük yüklemelerde ölçülecek ([ADR-003](adr/003-ilk-surum-txt-md.md)) |
+| Workers CPU | 10 ms / istek | **Ölçüldü:** Panelde son 24 saatin ortanca değeri **4 ms** (311 istek), yani sınırın %40'ı. Tam boy belge yüklemesi (50.000 karakter) ayrıca ölçülecek ([ADR-003](adr/003-ilk-surum-txt-md.md)). |
 | D1 okuma | 5M satır / gün | Soru başına ~10 satır |
 | D1 yazma | 100.000 satır / gün | Tam boy belge başına ~150 satır (indeks dahil) |
 | D1 sorgu / istek | 50 | `db.batch()` tek sorgu sayılır. Yükleme başına 1 batch. |
