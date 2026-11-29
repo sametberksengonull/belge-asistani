@@ -113,6 +113,7 @@ npm run logs           # canlı loglar
 - [x] Tehdit modeli v1
 - [x] Maliyet modeli v1 (tahmin)
 - [x] Eval seti (30 soru) ve betiği
+- [x] Tip kontrolü (`tsc`) ve paketleme denemesi (`wrangler deploy --dry-run`): 0 hata, paket 9 KiB
 - [ ] Cloudflare'e canlıya alma
 - [ ] Eval sonuçları → [eval.md](docs/eval.md)
 - [ ] Maliyet modeli v2 (gerçek token loglarıyla)
