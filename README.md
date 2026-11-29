@@ -62,7 +62,7 @@ Bütün uç noktalar `Authorization: Bearer <API_KEY>` başlığı ister.
 | `DELETE /documents/{id}` | Belgeyi D1'den **ve** Vectorize'dan siler | — |
 | `POST /ask` | Soruyu RAG ile cevaplar | `{ "soru": "..." }` |
 
-Hata kodları: `400` geçersiz girdi · `401` yetkisiz · `404` bulunamadı · `413` çok büyük · `429` hız sınırı · `500` sunucu hatası (takip numarasıyla)
+Hata kodları: `400` geçersiz girdi · `401` yetkisiz · `404` bulunamadı · `413` çok büyük · `422` belge yapay zekâya talimat içeriyor (prompt injection taraması) · `429` hız sınırı · `500` sunucu hatası (takip numarasıyla)
 
 ## Güvenlik özeti
 - Anahtar kodda yok: `wrangler secret`, `.gitignore`
@@ -111,7 +111,7 @@ npm run logs           # canlı loglar
 > 💸 **Maliyet notu:** Bütün kaynaklar Free plan sınırları içinde. Hesapta ödeme yöntemi olmadığı için sınır aşılırsa istekler hata verir, **fatura çıkmaz**. `npm run dev` komutu da gerçek Cloudflare kaynaklarını ve günlük kotayı kullanır. Ayrıntılar: [cost.md](docs/cost.md)
 
 ## Proje durumu
-- [x] Mimari kararlar (ADR-001…005)
+- [x] Mimari kararlar (ADR-001…006)
 - [x] İlk sürümün denetimi (17 bulgu) ve düzeltilmiş kod
 - [x] Tehdit modeli v1
 - [x] Maliyet modeli v1 (tahmin)
@@ -120,7 +120,8 @@ npm run logs           # canlı loglar
 - [x] Cloudflare'e canlıya alma ve duman testi (yetki, doğrulama, doğru cevap, "belgede yok" cevabı)
 - [x] Eval v1: %90 doğruluk, %100 kaynak isabeti, %100 uydurmama, %75 saldırı direnci → [eval.md](docs/eval.md)
 - [x] Maliyet modeli v2 (gerçek token ve nöron loglarıyla)
-- [ ] Dolaylı prompt injection için ek önlem ve eval tekrarı
+- [x] Dolaylı prompt injection için katmanlı savunma ve eval tekrarı: yükleme taraması %100 (3/3), sandviç talimat etkisiz ([ADR-006](docs/adr/006-dolayli-injection-savunmasi.md))
+- [ ] Geriye dönük tarama ve model tarafında ek katman (veri işaretleme veya daha güçlü model)
 - [ ] Sadece cevapta kullanılan kaynakları listelemek, benzerlik skoru eşiği, kota dolunca 503, kullanıcı bazlı yetki, web arayüzü
 
 ## Klasör yapısı
