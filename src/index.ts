@@ -24,6 +24,9 @@ const CHUNK_SIZE = 800;                                      // A3: Bir paragraf
 const CHUNK_OVERLAP = 100;                                   // A3: Sınırdaki cümle iki parçada da bulunur
 const TOP_K = 4;                                             // M3: Az ama isabetli bağlam
 const MAX_ANSWER_TOKENS = 512;                               // Cevap uzunluğuna tavan = nöron harcamasına tavan
+// Kalite deneyi (eval.md): temperature 0 doğruluğu değiştirmedi ama cevapları 8 sorunun 7'sinde tekrarlanabilir yaptı.
+// Tekrarlanabilir cevap = güvenilir eval ve hata ayıklama. (Varsayılan 0,6 idi.)
+const TEMPERATURE = 0;
 
 // M1: Boyut sınırları. Büyük girdi = çok AI çağrısı = günlük kota biter.
 const MAX_BODY_BYTES = 128 * 1024;
@@ -237,7 +240,7 @@ async function generate(env: Env, messages: ChatMessage[]): Promise<{ text: stri
   let lastError: unknown;
   for (const [i, model] of LLM_MODELS.entries()) {
     try {
-      const out = await ai.run(model, { messages, max_tokens: MAX_ANSWER_TOKENS });
+      const out = await ai.run(model, { messages, max_tokens: MAX_ANSWER_TOKENS, temperature: TEMPERATURE });
       if (i > 0) {
         // Gözlemlenebilirlik: Yedek model devrede = maliyet arttı, ADR güncellenmeli
         console.warn(JSON.stringify({ olay: "model_yedek", birincil: LLM_MODELS[0], kullanilan: model, sebep: String(lastError).slice(0, 200) }));

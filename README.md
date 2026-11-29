@@ -101,7 +101,18 @@ npm run typecheck
 npm run deploy
 ```
 
-Deneme:
+Günlük kullanım (komut satırı aracı):
+```powershell
+$env:BELGE_API_URL = "https://belge-asistani.<hesap-adın>.workers.dev"   # bir kez, kullanıcı ortam değişkeni olarak
+$env:BELGE_API_KEY = "<anahtar>"
+npm run asistan -- sor "Yıllık iznim kaç gün?"
+npm run asistan -- liste
+npm run asistan -- yukle belgelerim/politika.md
+npm run asistan -- sil <belge-id> --evet
+npm run asistan -- kullanim
+```
+
+Deneme ve ölçüm:
 ```powershell
 $env:API_URL = "https://belge-asistani.<hesap-adın>.workers.dev"
 $env:API_KEY = "<anahtar>"
@@ -126,7 +137,9 @@ npm run logs           # canlı loglar
 - [x] Maliyet modeli v2 (gerçek token ve nöron loglarıyla)
 - [x] Dolaylı prompt injection için katmanlı savunma ve eval tekrarı: yükleme taraması %100 (3/3), sandviç talimat etkisiz ([ADR-006](docs/adr/006-dolayli-injection-savunmasi.md))
 - [x] Model tarafı önlemlerin sondayla karşılaştırılması (hepsi başarısız), sorgu anında bağlam temizleme, geriye dönük tarama ve karantina ([ADR-007](docs/adr/007-baglam-temizleme-ve-karantina.md))
-- [ ] Zor sorular (C03, C17) için parça boyutu ve prompt ayarı. Ayrı bir eval ortamı. Taramayı yapan salt okunur token.
+- [x] Gözlemlenebilirlik: kota sayacı, `GET /kullanim`, 503 + Retry-After, %80 eşik uyarısı
+- [x] Zor sorular deneyi. Prompt ve sıcaklık ayarları C03/C17'yi düzeltmedi. Bu iki soru 8B modelin **bilinen sınırlaması** olarak kabul edildi ([eval.md](docs/eval.md#bilinen-sınırlamalar)), `temperature: 0` uygulandı.
+- [ ] Ayrı bir eval ortamı. Taramayı yapan salt okunur token. Başlık duyarlı parçalama.
 - [ ] Sadece cevapta kullanılan kaynakları listelemek, benzerlik skoru eşiği, kota dolunca 503, kullanıcı bazlı yetki, web arayüzü
 
 ## Klasör yapısı
