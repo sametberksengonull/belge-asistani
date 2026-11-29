@@ -59,7 +59,7 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 | D1 yazma | 100.000 satır / gün | Tam boy belge başına ~150 satır (indeks dahil) |
 | D1 sorgu / istek | 50 | `db.batch()` tek sorgu sayılır. Yükleme başına 1 batch. |
 | **Alt çağrı / istek** | **50 (Workers AI çağrıları dahil)** | `/ask` ~6 (embedding, Vectorize, D1 ×3, LLM). **Ölçüldü:** Tek istekte 51. AI çağrısında `Too many subrequests` hatası alındı. Belgede "Cloudflare servisleri için 1.000" yazıyor, ama Workers AI bu 1.000'e girmiyor. |
-| Workers Logs | 200.000 / gün | Soru başına 2 log satırı |
+| Workers Logs | 200.000 olay / gün | **Ölçüldü (panel):** Soru başına ~3 olay (Cloudflare istek kaydı, bizim `istek` logumuz ve `llm` logumuz). Bu hızla günde ~66.000 soru kaldırır, darboğaz değil. Belge kimlikleri URL'de otomatik olarak gizleniyor (`REDACTED`). Soru metni tasarım gereği loglanmıyor. |
 
 ## Sınır aşılırsa ne olur? (kartsız Free plan)
 | Servis | Davranış | Ne zaman düzelir? |
