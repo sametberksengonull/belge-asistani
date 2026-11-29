@@ -6,6 +6,14 @@ CREATE TABLE IF NOT EXISTS documents (
   durum       TEXT NOT NULL DEFAULT 'aktif'            -- ADR-007: aktif | karantina
 );
 
+-- Yol haritası 9: Günlük kota kullanım sayacı (tahmini)
+CREATE TABLE IF NOT EXISTS kullanim (
+  gun          TEXT PRIMARY KEY,
+  soru         INTEGER NOT NULL DEFAULT 0,
+  noron        REAL NOT NULL DEFAULT 0,
+  esik_uyarisi INTEGER NOT NULL DEFAULT 0
+);
+
 -- ADR-007: Kalıcı güvenlik karar kaydı (belge içeriği yazılmaz)
 CREATE TABLE IF NOT EXISTS guvenlik_kararlari (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,

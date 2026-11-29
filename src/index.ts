@@ -3,6 +3,7 @@
 //   G = güvenlik, M = maliyet, A = mimari/doğruluk
 
 import { findInjection, sanitizeChunk } from "./guvenlik";
+import { DAILY_NEURON_LIMIT, ESIK_ORANI, classifyQuotaError, secondsUntilUtcMidnight, usageReport, utcDay } from "./kota";
 
 export interface Env {
   AI: Ai;
@@ -35,15 +36,15 @@ const EMBED_BATCH = 25;
 
 // ---------- Yardımcılar ----------
 
-// Bilinçli olarak kullanıcıya gösterilen hatalar (400, 401, 404, 413, 429)
+// Bilinçli olarak kullanıcıya gösterilen hatalar (400, 401, 404, 413, 422, 429, 503)
 class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public retryAfter?: number) {
     super(message);
   }
 }
 
-function json(data: unknown, status = 200): Response {
-  return Response.json(data, { status });
+function json(data: unknown, status = 200, headers?: HeadersInit): Response {
+  return Response.json(data, { status, headers });
 }
 
 // G1 + B1: Sabit sürede karşılaştırma. `===` ilk farklı harfte durur; cevap süresi ölçülerek anahtar
@@ -251,9 +252,42 @@ async function generate(env: Env, messages: ChatMessage[]): Promise<{ text: stri
   throw lastError;
 }
 
-async function ask(request: Request, env: Env): Promise<Response> {
+// Yol haritası 9: Günlük kullanım sayacı. Tek SQL ifadesiyle artırır (eşzamanlı isteklerde güncelleme kaybolmaz).
+// Cevabı geciktirmemesi için ctx.waitUntil ile arka planda çalışır. D1 yazma hatası cevabı bozmaz.
+async function recordUsage(env: Env, neurons: number): Promise<void> {
+  try {
+    const gun = utcDay();
+    const row = await env.DB
+      .prepare(
+        `INSERT INTO kullanim (gun, soru, noron) VALUES (?, 1, ?)
+         ON CONFLICT(gun) DO UPDATE SET soru = soru + 1, noron = noron + excluded.noron
+         RETURNING noron, esik_uyarisi`,
+      )
+      .bind(gun, neurons)
+      .first<{ noron: number; esik_uyarisi: number }>();
+    if (row && row.noron >= DAILY_NEURON_LIMIT * ESIK_ORANI && !row.esik_uyarisi) {
+      await env.DB.prepare("UPDATE kullanim SET esik_uyarisi = 1 WHERE gun = ?").bind(gun).run();
+      console.warn(JSON.stringify({ olay: "kota_esik", gun, noron: Math.round(row.noron), limit: DAILY_NEURON_LIMIT }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ olay: "kullanim_kaydi_hatasi", hata: String(err).slice(0, 200) }));
+  }
+}
+
+async function getUsage(env: Env): Promise<Response> {
+  const row = await env.DB.prepare("SELECT soru, noron FROM kullanim WHERE gun = ?").bind(utcDay()).first<{ soru: number; noron: number }>();
+  return json(usageReport(row));
+}
+
+async function ask(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const body = await readJson(request);
   const soru = requireString(body, "soru", MAX_QUESTION_CHARS);
+
+  // Kendi sayacımıza göre kota dolduysa AI'ya hiç gitme (boşuna çağrı ve gecikme olmasın)
+  const bugun = await env.DB.prepare("SELECT noron FROM kullanim WHERE gun = ?").bind(utcDay()).first<{ noron: number }>();
+  if (bugun && bugun.noron >= DAILY_NEURON_LIMIT) {
+    throw new HttpError(503, "Günlük yapay zekâ kapasitesi doldu. Türkiye saatiyle 03:00'te yenilenir.", secondsUntilUtcMidnight());
+  }
 
   const [questionVector] = await embed(env, [soru]);
   const { matches } = await env.VECTORIZE.query(questionVector, { topK: TOP_K });
@@ -333,6 +367,7 @@ async function ask(request: Request, env: Env): Promise<Response> {
     noron: answer.usage?.neurons,
     parcaSayisi: safe.length,
   }));
+  if (typeof answer.usage?.neurons === "number") ctx.waitUntil(recordUsage(env, answer.usage.neurons));
 
   // A5: Kaynakları da döndür. Kullanıcı cevabı kendisi doğrulayabilsin.
   return json({
@@ -345,7 +380,7 @@ async function ask(request: Request, env: Env): Promise<Response> {
 
 const DOC_PATH = /^\/documents\/([0-9a-f-]{36})$/; // A7 + G3: Sadece UUID biçimindeki id kabul edilir
 
-async function handle(request: Request, env: Env): Promise<Response> {
+async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
 
   try {
@@ -362,12 +397,22 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (request.method === "GET" && url.pathname === "/documents") return await listDocuments(env);
     const docMatch = url.pathname.match(DOC_PATH);
     if (request.method === "DELETE" && docMatch) return await deleteDocument(docMatch[1], env);
-    if (request.method === "POST" && url.pathname === "/ask") return await ask(request, env);
+    if (request.method === "POST" && url.pathname === "/ask") return await ask(request, env, ctx);
+    if (request.method === "GET" && url.pathname === "/kullanim") return await getUsage(env);
 
     throw new HttpError(404, "Bulunamadı");
   } catch (err) {
     // G4: Bilinen hatalar kendi mesajıyla döner. Bilinmeyenin ayrıntısı sadece loga yazılır.
-    if (err instanceof HttpError) return json({ hata: err.message }, err.status);
+    if (err instanceof HttpError) {
+      return json({ hata: err.message }, err.status, err.retryAfter ? { "Retry-After": String(err.retryAfter) } : undefined);
+    }
+
+    // Yol haritası 9: Kota veya kapasite hatası 500 değil, 503 + Retry-After olarak döner
+    const kota = classifyQuotaError(err);
+    if (kota) {
+      console.warn(JSON.stringify({ olay: "kota_doldu", hata: String(err).slice(0, 160) }));
+      return json({ hata: kota.mesaj }, kota.status, { "Retry-After": String(kota.retryAfter) });
+    }
 
     const ref = crypto.randomUUID(); // Kullanıcı bu numarayı bildirir, biz logda buluruz
     console.error(JSON.stringify({ olay: "hata", ref, hata: String(err), stack: err instanceof Error ? err.stack : undefined }));
@@ -376,9 +421,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const t0 = Date.now();
-    const response = await handle(request, env);
+    const response = await handle(request, env, ctx);
     // Gözlemlenebilirlik: Her istek için tek satır log. Gizlilik: Soru metni ve anahtar loglanmaz.
     console.log(JSON.stringify({
       olay: "istek",

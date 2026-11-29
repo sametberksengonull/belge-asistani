@@ -58,6 +58,7 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 | D1 okuma | 5M satır / gün | Soru başına ~10 satır |
 | D1 yazma | 100.000 satır / gün | Tam boy belge başına ~150 satır (indeks dahil) |
 | D1 sorgu / istek | 50 | `db.batch()` tek sorgu sayılır. Yükleme başına 1 batch. |
+| **Alt çağrı / istek** | **50 (Workers AI çağrıları dahil)** | `/ask` ~6 (embedding, Vectorize, D1 ×3, LLM). **Ölçüldü:** Tek istekte 51. AI çağrısında `Too many subrequests` hatası alındı. Belgede "Cloudflare servisleri için 1.000" yazıyor, ama Workers AI bu 1.000'e girmiyor. |
 | Workers Logs | 200.000 / gün | Soru başına 2 log satırı |
 
 ## Sınır aşılırsa ne olur? (kartsız Free plan)
@@ -68,8 +69,15 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 | D1 | Sorgular hata verir, veri korunur | Her gün 00:00 UTC |
 | Vectorize | Sorgular hata verir (aylık kota) | Ay başında |
 
-**Hiçbir durumda fatura çıkmaz.** Bedeli kullanılabilirlik: Kota dolduğunda API kullanıcıya `500 Sunucu hatası` döner.
-**İyileştirme fikri:** Kota hatalarını tanıyıp kullanıcıya `503` ve "günlük kapasite doldu" mesajı döndürmek.
+**Hiçbir durumda fatura çıkmaz.** Bedeli kullanılabilirlik.
+
+## Kota izleme (yol haritası 9, uygulandı)
+- **Kota dolunca 503:** Workers AI `3036` (günlük kota) ve `3040` (geçici kapasite) hataları tanınıyor. Kullanıcıya `503` ve bir `Retry-After` başlığı dönüyor: 3036'da bir sonraki 00:00 UTC'ye kalan süre, 3040'ta 30 saniye. Kaynak: [Workers AI hataları](https://developers.cloudflare.com/workers-ai/platform/errors/). Vectorize ve D1 kota mesajları belgelerde yok, ilk gerçek olayda eklenecek.
+- **Günlük sayaç:** Her LLM cevabındaki `usage.neurons`, D1'deki `kullanim` tablosuna tek bir SQL ifadesiyle eklenir. Bu iş arka planda (`ctx.waitUntil`) yapılır, cevabı geciktirmez. Sayaç kotaya ulaşmışsa AI'ya hiç gidilmez.
+- **`GET /kullanim`:** Bugünkü soru sayısı, nöron, yüzde ve tahmini kalan soru. Yetki kapısının arkasında.
+- **%80 eşiği:** Bir kez `olay: "kota_esik"` uyarısı loglanır. Free planda ücretsiz bir bildirim kanalı yok.
+- **Neden D1 sayacı:** Analytics Engine ve GraphQL, token'a `Account Analytics Read` izni ekleyip Worker'a bir sır daha koymayı gerektirirdi (cf-infra-architect değerlendirmesi). D1 sayacı **yeni izin gerektirmiyor** ve kotanın %1'inden azını kullanıyor.
+- ⚠️ **Sayaç bir tahmindir:** Belge yükleme embedding'leri, panodaki denemeler ve geçici sonda Worker'ları da aynı hesap kotasını harcar, ama sayaçta görünmez.
 
 ## Karşılaştırma: Ücretli plana geçilseydi?
 Soru başına ~9,8 nöron × $0,011 / 1.000 nöron ≈ **$0,0001 / soru**. Yani 10.000 soru yaklaşık $1 tutar. Kartsız çalışma kararının bedeli para değil, **kapasite tavanı**.
@@ -77,7 +85,7 @@ Soru başına ~9,8 nöron × $0,011 / 1.000 nöron ≈ **$0,0001 / soru**. Yani 
 ## Güncellenmesi gerekenler
 - [x] Rate Limiting binding'i Free planda kabul edildi (2026-11-29 deploy).
 - [x] Birim fiyatlar canlı ölçümle doğrulandı (`usage.neurons`).
-- [ ] 1 Aralık 2026'da Workers Logs'un fiyatlandırması değişiyor. Free plandaki yeni sınırı kontrol et.
+- [ ] 1 Aralık 2026'da Workers Logs'un fiyatlandırması değişiyor. cf-infra-architect'e göre Free planda yeni sınır günde 0,5 GB ve saklama 7 gün olacak. Sınır dolunca yeni log yazılmaz (doğrulanacak).
 - [x] Gerçek token ve nöron loglarıyla v2 tablosu hazırlandı (2026-11-29 eval).
 
 ## Kaynaklar

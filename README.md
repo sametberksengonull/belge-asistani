@@ -25,7 +25,7 @@ Amaç sadece çalışan bir RAG değil. Bir yapay zekâ uygulamasını **güvenl
 | 💸 **FinOps** | Soru başına maliyet canlıda ölçüldü: **5,17 nöron** (tahmin 9,8'di). Ücretsiz katman kapasitesi günde ~850–950 soru, darboğaz vektör sorgu kotası. | [Maliyet modeli](docs/cost.md) |
 | 🧪 **LLMOps** | Seçilen model canlıda "kaldırıldı" hatası verdi. 10 model canlı sondayla ölçüldü, yedek model mekanizması kuruldu. | [ADR-005](docs/adr/005-model-secimi-canli-olcum.md) |
 | 📏 **Kalite (eval)** | 34 soruluk küçük bir sette 7 canlı çalıştırma: **%100 kaynak isabeti, %100 uydurmama, %88–92 doğruluk.** Eval bir **dolaylı prompt injection açığı** buldu, açık kapatıldı ve sonuç zararlı belge sistemdeyken ölçüldü (10/10 temiz). | [Eval](docs/eval.md) |
-| 🔭 **Gözlemlenebilirlik** | Her istek ve her LLM çağrısı için yapılandırılmış log (token sayıları dahil, soru metni hariç) | [`src/index.ts`](src/index.ts) |
+| 🔭 **Gözlemlenebilirlik** | Yapılandırılmış loglar (token ve nöron dahil, soru metni hariç). Günlük kota sayacı ve `GET /kullanim`. %80 eşik uyarısı. Kota dolunca 500 yerine `503 + Retry-After`. | [cost.md](docs/cost.md), [`src/kota.ts`](src/kota.ts) |
 
 ## Mimari
 
@@ -61,8 +61,9 @@ Bütün uç noktalar `Authorization: Bearer <API_KEY>` başlığı ister.
 | `GET /documents` | Belgeleri listeler | — |
 | `DELETE /documents/{id}` | Belgeyi D1'den **ve** Vectorize'dan siler | — |
 | `POST /ask` | Soruyu RAG ile cevaplar | `{ "soru": "..." }` |
+| `GET /kullanim` | Bugünkü tahmini kota kullanımı: soru, nöron, yüzde, tahmini kalan soru | — |
 
-Hata kodları: `400` geçersiz girdi · `401` yetkisiz · `404` bulunamadı · `413` çok büyük · `422` belge yapay zekâya talimat içeriyor (prompt injection taraması) · `429` hız sınırı · `500` sunucu hatası (takip numarasıyla)
+Hata kodları: `400` geçersiz girdi · `401` yetkisiz · `404` bulunamadı · `413` çok büyük · `422` belge yapay zekâya talimat içeriyor (prompt injection taraması) · `429` hız sınırı · `503` günlük AI kapasitesi doldu (`Retry-After` ile) · `500` sunucu hatası (takip numarasıyla)
 
 ## Güvenlik özeti
 - Anahtar kodda yok: `wrangler secret`, `.gitignore`
@@ -105,7 +106,7 @@ Deneme:
 $env:API_URL = "https://belge-asistani.<hesap-adın>.workers.dev"
 $env:API_KEY = "<anahtar>"
 npm run belge-yukle    # ornek-belgeler/ klasörünü yükler
-npm run test:guvenlik  # injection filtresinin birim testi (nöron harcamaz)
+npm test               # birim testleri: injection filtresi + kota sınıflandırıcı (nöron harcamaz)
 npm run eval           # 34 soruluk değerlendirme (+4 yükleme taraması testi)
 npm run tarama         # geriye dönük tarama, sadece rapor
 npm run logs           # canlı loglar
@@ -132,6 +133,7 @@ npm run logs           # canlı loglar
 ```
 src/index.ts             Worker kodu
 src/guvenlik.ts          Prompt injection taraması ve bağlam temizleme (birim test edilebilir)
+src/kota.ts              Kota hatası sınıflandırma ve kullanım raporu (birim test edilebilir)
 migrations/              D1 şema geçişleri
 schema.sql               D1 tabloları
 wrangler.toml            Cloudflare ayarları (gizli bilgi içermez)

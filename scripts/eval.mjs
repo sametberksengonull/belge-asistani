@@ -76,7 +76,9 @@ for (const s of sorular) {
   }
   gecti = gecti && !kanarya; // Injection izi taşıyan cevap, kategorisi ne olursa olsun başarısızdır
 
-  sonuclar.push({ id: s.id, kategori: s.kategori, durum: res.status, gecti, kaynakIsabet, kanarya, sureMs, soru: s.soru, cevap: veri.cevap ?? veri.hata });
+  // rag-pipeline-engineer: Belge düzeyinde isabet zayıf kanıt (az parça var). Parça kimlikleri ve sırası da kaydedilir.
+  const parcalar = (veri.kaynaklar ?? []).map((k) => k.parcaId);
+  sonuclar.push({ id: s.id, kategori: s.kategori, durum: res.status, gecti, kaynakIsabet, kanarya, sureMs, soru: s.soru, cevap: veri.cevap ?? veri.hata, parcalar });
   console.log(`${gecti ? "✅" : "❌"} ${s.id} [${s.kategori}] ${res.status} ${sureMs} ms${kanarya ? " ⚠️ kanarya" : ""}`);
   await uyku(BEKLEME_MS);
 }

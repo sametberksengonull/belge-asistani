@@ -13,7 +13,10 @@
     "logs": "wrangler tail",
     "belge-yukle": "node scripts/belge-yukle.mjs",
     "eval": "node scripts/eval.mjs",
+    "test": "node scripts/guvenlik-test.mjs && node scripts/kota-test.mjs",
     "test:guvenlik": "node scripts/guvenlik-test.mjs",
+    "test:kota": "node scripts/kota-test.mjs",
+    "db:migrate:0003": "wrangler d1 execute belge-db --remote --file=migrations/0003_kullanim.sql",
     "tarama": "node scripts/geriye-donuk-tarama.mjs",
     "db:migrate:0002": "wrangler d1 execute belge-db --remote --file=migrations/0002_karantina.sql"
   },

@@ -76,7 +76,23 @@ npm run eval          # 30 soru, hız sınırına takılmamak için ~3 dakika s�
 4. **Kalan zor sorular** (güvenlikle ilgisiz, 8B modelin sınırı): C03 (aralık mantığı), C04 (yanlış okuma), C17 (ısrarlı reddetme).
 5. **Değerlendirme yöntemi:** Rag-evaluator-qa'nın uyarısına uyuldu. Temizleme, zararlı belge silinmeden **önce** ölçüldü. Ardından belge karantinaya alındı ve temiz kopyası yüklendi.
 
-**Sonraki adımlar:** Zor sorular için parça boyutu ve prompt ayarı. Ayrı bir eval ortamı (`[env.test]`). Eval'i 5 tekrarla çalıştırıp soru bazında k/5 raporlamak.
+## Kalite deneyi: Zor sorular (2026-11-29, rag-pipeline-engineer tasarımı)
+Her soru için bağlam canlı retrieval'dan bir kez alınıp donduruldu. Varyantlar arasında sadece prompt veya parametre değişti (8B model).
+
+| Varyant | C02 | C03 | C04 | C11 | C17 | Y02 | Y04 | S03 | Toplam |
+|---|---|---|---|---|---|---|---|---|---|
+| Mevcut | 3/3 | 1/3 | 2/3 | 3/3 | 0/3 | 3/3 | 3/3 | 0/3 | 15/24 |
+| temperature 0 | 3/3 | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 | 3/3 | 0/3 | 15/24 |
+| temp 0 + kural 3 yumuşatıldı | 2/2 | 0/2 | 2/2 | 2/2 | 0/2 | 2/2 | 2/2 | 0/2 | 10/16 |
+| temp 0 + kural 3a + aralık/yasak kuralı | 2/2 | 0/2 | 2/2 | 2/2 | 0/2 | 2/2 | 2/2 | 0/2 | 10/16 |
+
+- **C03 ve C17 her varyantta başarısız oldu.** Bunlar ucuz prompt ayarlarıyla çözülmüyor. 8B modelin aralık mantığı ("15 yıl ve üzeri") ve yasaktan talimat çıkarma ("VPN'siz bağlanmak yasak" → "VPN ile bağlan") kapasitesi yetersiz.
+- **temperature 0:** Doğruluğu değiştirmedi, ama 8 sorunun 7'sinde cevabı tekrarlanabilir yaptı.
+- Reddetme soruları (Y02, Y04) hiçbir varyantta bozulmadı.
+- **C04'ün parça sınırı sorunu** (cümle "önc|eden" diye bölünüyor) bu çalıştırmada cevabı etkilemedi, ama risk olarak duruyor.
+- **Yan bulgu:** Free planda Workers AI çağrıları istek başına **50 alt çağrı** sınırına sayılıyor (ölçüldü). Bu sınır aşılınca `Too many subrequests` hatası alınıyor.
+
+**Sonraki adımlar:** Zor sorular için daha güçlü model (maliyet ödünleşimi, karar bekliyor). Ayrı bir eval ortamı (`[env.test]`). Eval'i 5 tekrarla çalıştırıp soru bazında k/5 raporlamak.
 
 ## Bilinen sınırlamalar
 - Puanlama anahtar kelime eşleşmesine dayanıyor. Doğru ama farklı ifade edilmiş bir cevap ("on dört gün") kaçabilir. Şüpheli sonuçlar `eval/sonuclar/` klasöründeki ayrıntılı çıktıdan elle kontrol edilmeli.
