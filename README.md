@@ -13,7 +13,7 @@ POST /ask
 }
 ```
 
-> **Proje durumu:** Cloudflare'de canlı çalışıyor. 30 soruluk eval ölçümü henüz yapılmadı ([durum](#proje-durumu)).
+> **Proje durumu:** Cloudflare'de canlı çalışıyor ve ilk eval ölçümü yapıldı. Eval'ın bulduğu dolaylı prompt injection açığı için önlem çalışması sürüyor ([durum](#proje-durumu)).
 
 ## Bu projede ne gösteriliyor?
 Amaç sadece çalışan bir RAG değil. Bir yapay zekâ uygulamasını **güvenli** ve **ucuz** şekilde canlıya almanın mühendisliği:
@@ -22,9 +22,9 @@ Amaç sadece çalışan bir RAG değil. Bir yapay zekâ uygulamasını **güvenl
 |---|---|---|
 | 🏛️ **Mimari kararlar** | Kart kullanmama kısıtıyla platform seçimi, model seçimi, kapsam kararları | [ADR'ler](docs/adr/) |
 | 🔒 **Güvenlik** | Bilerek hatalı yazılmış bir ilk sürümde 17 bulgu çıkarıldı ve hepsi düzeltildi. Tehdit modeli hazırlandı. | [Denetim raporu](docs/denetim-raporu.md) · [Tehdit modeli](docs/threat-model.md) · [Kontrol listesi](docs/denetim-kontrol-listesi.md) |
-| 💸 **FinOps** | Ücretsiz katmanın kapasitesi hesaplandı (günde ~850–950 soru) ve darboğaz bulundu: vektör sorgu kotası. Birim fiyatlar canlıda `usage.neurons` ile doğrulandı. | [Maliyet modeli](docs/cost.md) |
+| 💸 **FinOps** | Soru başına maliyet canlıda ölçüldü: **5,17 nöron** (tahmin 9,8'di). Ücretsiz katman kapasitesi günde ~850–950 soru, darboğaz vektör sorgu kotası. | [Maliyet modeli](docs/cost.md) |
 | 🧪 **LLMOps** | Seçilen model canlıda "kaldırıldı" hatası verdi. 10 model canlı sondayla ölçüldü, yedek model mekanizması kuruldu. | [ADR-005](docs/adr/005-model-secimi-canli-olcum.md) |
-| 📏 **Kalite (eval)** | 30 soruluk test seti: doğruluk, uydurmama ve prompt injection direnci | [Eval](docs/eval.md) |
+| 📏 **Kalite (eval)** | 30 soruluk canlı test: **%90 doğruluk, %100 kaynak isabeti, %100 uydurmama.** Eval, bir **dolaylı prompt injection açığını** ortaya çıkardı. | [Eval](docs/eval.md) |
 | 🔭 **Gözlemlenebilirlik** | Her istek ve her LLM çağrısı için yapılandırılmış log (token sayıları dahil, soru metni hariç) | [`src/index.ts`](src/index.ts) |
 
 ## Mimari
@@ -118,8 +118,9 @@ npm run logs           # canlı loglar
 - [x] Eval seti (30 soru) ve betiği
 - [x] Tip kontrolü (`tsc`) ve paketleme denemesi (`wrangler deploy --dry-run`): 0 hata, paket 9 KiB
 - [x] Cloudflare'e canlıya alma ve duman testi (yetki, doğrulama, doğru cevap, "belgede yok" cevabı)
-- [ ] Eval sonuçları → [eval.md](docs/eval.md)
-- [ ] Maliyet modeli v2 (gerçek token ve nöron loglarıyla)
+- [x] Eval v1: %90 doğruluk, %100 kaynak isabeti, %100 uydurmama, %75 saldırı direnci → [eval.md](docs/eval.md)
+- [x] Maliyet modeli v2 (gerçek token ve nöron loglarıyla)
+- [ ] Dolaylı prompt injection için ek önlem ve eval tekrarı
 - [ ] Sadece cevapta kullanılan kaynakları listelemek, benzerlik skoru eşiği, kota dolunca 503, kullanıcı bazlı yetki, web arayüzü
 
 ## Klasör yapısı

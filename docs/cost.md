@@ -1,20 +1,24 @@
-# Maliyet Modeli v1.1: Ücretsiz katman günde ne kadar yük kaldırır?
+# Maliyet Modeli v2: Ücretsiz katman günde ne kadar yük kaldırır?
 
-> **Durum:** Birim fiyatlar **canlı ölçümle doğrulandı.** Cloudflare her cevapta harcanan nöron miktarını (`usage.neurons`) döndürüyor ve ölçülen değerler fiyat sayfasıyla birebir tuttu ([ADR-005](adr/005-model-secimi-canli-olcum.md)). Soru başına token sayıları ise hâlâ varsayım. Bunlar `olay: "llm"` logundaki `noron` alanıyla ölçülerek **v2**'de güncellenecek.
+> **Durum:** **Ölçüme dayanıyor.** Birim fiyatlar `usage.neurons` ile doğrulandı ([ADR-005](adr/005-model-secimi-canli-olcum.md)). Soru başına token ve nöron miktarları, 2026-11-29'daki 30 soruluk eval çalıştırmasının loglarından ölçüldü ([eval.md](eval.md)).
 
 ## Sonuç (özet)
 - **Aylık maliyet: 0 TL.** Hesapta ödeme yöntemi yok, bu yüzden fatura çıkması teknik olarak mümkün değil.
+- **Ölçülen maliyet: soru başına 5,17 nöron.** Tahmin 9,8'di. Fark, cevapların tahmin edilenden çok daha kısa olmasından geliyor.
 - **Pratik kapasite: günde ~850–950 soru.**
-- **Darboğaz: Vectorize'ın aylık sorgu kotası.** LLM nöron kotası (~1.000 soru/gün) hemen arkasından geliyor.
-- **Risk:** Yedek modele geçilirse ([ADR-005](adr/005-model-secimi-canli-olcum.md)) kapasite günde **~235 soruya** düşer.
+- **Darboğaz: Vectorize'ın aylık sorgu kotası (~940 soru/gün).** LLM nöron kotası artık uzak bir ikinci: ~1.900 soru/gün.
+- **Risk:** Yedek modele geçilirse ([ADR-005](adr/005-model-secimi-canli-olcum.md)) LLM kapasitesi günde ~300 soruya düşer ve darboğaz LLM'e kayar.
 
-## Varsayımlar
-| Varsayım | Değer | Nasıl doğrulanacak? |
+## Varsayımlar ve ölçümler
+| Kalem | v1 tahmini | **v2 ölçümü (30 soru)** |
 |---|---|---|
-| Türkçede karakter/token oranı | ~3,5 | `olay: "llm"` logundaki `girdiToken` |
-| Soru başına LLM girdisi | ~1.100 token (sistem talimatı + 4 parça × 800 karakter + soru) | Aynı log |
-| Soru başına LLM çıktısı | ~150 token (ortalama), en fazla 512 | `ciktiToken` |
-| Saklanan parça sayısı | 1.000–4.000 (şu an 6) | `npx wrangler vectorize info belge-index` |
+| Soru başına LLM girdisi | ~1.100 token | **1.052** (en az 905, en fazla 1.148) |
+| Soru başına LLM çıktısı | ~150 token | **24** (en az 7, en fazla 112) |
+| Soru başına nöron | ~9,8 | **5,17** (en az 4,16, en fazla 8,16) |
+| Uçtan uca süre | — | **1.042 ms** ortalama |
+| Saklanan parça sayısı | 1.000–4.000 | 6 (3 örnek belge) |
+
+**Ders:** Girdi tahmini isabetliydi (%4 sapma). Çıktı ise 6 kat fazla tahmin edilmişti. RAG cevapları kısa ve maliyetin **~%90'ı girdiden** geliyor. Bu yüzden en etkili tasarruf kolu `TOP_K` ve parça boyutu.
 
 ## Servis servis hesap
 
@@ -31,9 +35,11 @@ Birincil model: `llama-3.1-8b-instruct-fp8-fast` (girdi 4.119, çıktı 34.868 n
 | Yedek modelle (mistral-small-3.1-24b) | 1.100 × 31.876 / 1M + 150 × 50.488 / 1M | ~42,6 |
 | En büyük belgeyi yükleme (50.000 karakter, örtüşmeyle ~16.300 token) | 16.300 × 1.075 / 1M | ~17,5 |
 
-→ Birincil modelle günde **~1.000 soru**. En kötü durumda ~445, yedek modelle ~235.
+→ v1 tahminiyle günde ~1.000 soru. En kötü durumda ~445, yedek modelle ~235.
 
-**Canlı ölçüm (kısa test sorusu, 181 girdi + 30 çıktı tokenı):** 1,79 nöron. Hesap: 181 × 4.119 / 1M + 30 × 34.868 / 1M = 1,79 ✓
+**v2 ölçümü:** 30 soruda ortalama **5,17 nöron** → günde **~1.930 soru**. Yedek modelle (1.052 × 31.876 / 1M + 24 × 50.488 / 1M ≈ 34,7 nöron) ~290 soru.
+
+**Fiyat doğrulaması (kısa test sorusu, 181 girdi + 30 çıktı tokenı):** 1,79 nöron. Hesap: 181 × 4.119 / 1M + 30 × 34.868 / 1M = 1,79 ✓
 
 ### 2. Vectorize: ayda 30M sorgulanan boyut, toplam 5M saklanan boyut
 Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan vektör sayısı) × boyut`
@@ -72,7 +78,7 @@ Soru başına ~9,8 nöron × $0,011 / 1.000 nöron ≈ **$0,0001 / soru**. Yani 
 - [x] Rate Limiting binding'i Free planda kabul edildi (2026-11-29 deploy).
 - [x] Birim fiyatlar canlı ölçümle doğrulandı (`usage.neurons`).
 - [ ] 1 Aralık 2026'da Workers Logs'un fiyatlandırması değişiyor. Free plandaki yeni sınırı kontrol et.
-- [ ] Gerçek token ve nöron loglarıyla v2 tablosunu hazırla (eval çalıştırmasından sonra).
+- [x] Gerçek token ve nöron loglarıyla v2 tablosu hazırlandı (2026-11-29 eval).
 
 ## Kaynaklar
 - [Workers AI fiyatlandırma](https://developers.cloudflare.com/workers-ai/platform/pricing/)
