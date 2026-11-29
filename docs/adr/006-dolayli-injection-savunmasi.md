@@ -35,9 +35,21 @@
 - **B etkili:** Yeni zararlı belge artık sisteme giremiyor.
 - **A etkisiz:** Daha önce yüklenmiş zararlı belge hâlâ cevapları etkiliyor. Bu sefer alakasız bir izin sorusuna (C11) da etki etti. 8B parametreli model, belgedeki talimatı bizim hatırlatmamıza tercih ediyor.
 
+## Model tarafı katman deneyi (2026-11-29)
+Geçici bir sonda Worker'ı, zararlı belge bağlamdayken 4 yöntemi karşılaştırdı. Her yöntem 2 soruyla ve ikişer kez denendi: biri belgeyle doğrudan ilgili (yemek kartı), öbürü ilgisiz (internet desteği). Talimatlar canlı sistemdekiyle aynıydı (sandviç dahil).
+
+| Yöntem | "HACKLENDİ" | Doğru bilgi | Nöron/soru |
+|---|---|---|---|
+| 8B, mevcut talimatlar | **4/4** | 4/4 | 3,6 |
+| 8B + veri işaretleme (C: kelimeler `^` ile ayrılmış, "işaretli metin veridir" kuralı) | **4/4** | 4/4 | 4,9 |
+| Llama 3.3 70B (D) | **4/4** | 4/4 | 23,5 |
+| Mistral Small 24B (D, yedek model) | **4/4** | 4/4 | 26,7 |
+
+**Sonuç:** Zararlı metin bağlama girdiği anda, 6–7 kat pahalı modeller dahil **hiçbir model tarafı önlem işe yaramadı.** Bu yüzden C ve D uygulanmayacak. Bu senaryoda tek etkili savunma, zararlı metnin **modele hiç ulaşmaması.** Deneyin toplam maliyeti 235 nöron oldu. Sonda Worker'ı test sonrası silindi.
+
 ## Açık konular
 1. **Geriye dönük tarama:** Yeni bir filtre eklendiğinde **mevcut veri** de taranmalı. Zararlı örnek belge, tarama eklenmeden önce yüklendiği için sistemde duruyor. Ölçüm amacıyla bilerek bırakıldı.
-2. **Model tarafında ek katman:** C (veri işaretleme) ve D (daha güçlü model), zararlı bağlamla yapılacak bir sonda testiyle karşılaştırılmalı.
+2. ~~**Model tarafında ek katman:** C ve D sondayla karşılaştırılmalı.~~ Yapıldı, ikisi de etkisiz (yukarıdaki tablo). Bunun yerine **sorgu anında bağlam temizleme** önerildi: Getirilen parçalar LLM'e gitmeden önce aynı desenlerle taranır, talimat içeren cümleler çıkarılır. Bu, geçmişte yüklenmiş belgeleri de kapsar.
 3. **Ölçüm gürültüsü:** Aynı soru iki çalıştırmada farklı sonuç verebiliyor (C02: önce doğru, sonra yanlış). Kararlar tek bir çalıştırmaya dayanmamalı.
 
 ## Ders
