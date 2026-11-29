@@ -10,3 +10,6 @@ worker-configuration.d.ts
 
 # Eval çıktıları yerel kalır; özet docs/eval.md'ye elle yazılır
 eval/sonuclar/
+
+# Kişisel deneme belgeleri yanlışlıkla GitHub'a gitmesin
+belgelerim/
