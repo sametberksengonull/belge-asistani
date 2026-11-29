@@ -80,7 +80,7 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 - ⚠️ **Sayaç bir tahmindir:** Belge yükleme embedding'leri, panodaki denemeler ve geçici sonda Worker'ları da aynı hesap kotasını harcar, ama sayaçta görünmez.
 
 ## Karşılaştırma: Ücretli plana geçilseydi?
-Soru başına ~9,8 nöron × $0,011 / 1.000 nöron ≈ **$0,0001 / soru**. Yani 10.000 soru yaklaşık $1 tutar. Kartsız çalışma kararının bedeli para değil, **kapasite tavanı**.
+Ölçülen soru başına ~5,17 nöron × $0,011 / 1.000 nöron ≈ **$0,00006 / soru**. Yani 10.000 soru yaklaşık **$0,6** tutar (v1 tahminiyle $1'dı). Kartsız çalışma kararının bedeli para değil, **kapasite tavanı**.
 
 ## Güncellenmesi gerekenler
 - [x] Rate Limiting binding'i Free planda kabul edildi (2026-11-29 deploy).
