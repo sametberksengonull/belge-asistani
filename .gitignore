@@ -1,0 +1,12 @@
+# G1: Yerel gizli anahtarlar asla GitHub'a gitmez
+.dev.vars
+.env
+
+node_modules/
+.wrangler/
+
+# `npm run types` ile her seferinde yeniden üretilir
+worker-configuration.d.ts
+
+# Eval çıktıları yerel kalır; özet docs/eval.md'ye elle yazılır
+eval/sonuclar/

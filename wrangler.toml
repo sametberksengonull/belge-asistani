@@ -1,0 +1,36 @@
+name = "belge-asistani"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Gözlemlenebilirlik: Workers Logs (Free planda dahil: günde 200.000 log, 3 gün saklama)
+[observability]
+enabled = true
+
+[ai]
+binding = "AI"
+
+# bge-m3 1024 boyutlu vektör üretir. Index bir kez oluşturulur:
+#   npx wrangler vectorize create belge-index --dimensions=1024 --metric=cosine
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "belge-index"
+
+# Veritabanı bir kez oluşturulur:  npx wrangler d1 create belge-db
+# Komutun verdiği database_id buraya yazılır. Bu bir kimlik numarasıdır, şifre değildir.
+[[d1_databases]]
+binding = "DB"
+database_name = "belge-db"
+database_id = "BURAYA-D1-DATABASE-ID"
+
+# M4: Hız sınırı: IP başına dakikada 20 istek (Wrangler 4.36.0 veya üstü gerekir)
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+# G1: API_KEY burada YOK. Cloudflare'in şifreli kasasına şu komutla eklenir:
+#   npx wrangler secret put API_KEY
+# Yerel geliştirmede .dev.vars dosyasına yazılır (.gitignore içinde, GitHub'a gitmez).
