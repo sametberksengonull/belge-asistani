@@ -1,7 +1,9 @@
 # ADR-004: LLM modeli olarak `llama-3.1-8b-instruct-fp8`
 
 - **Tarih:** 2026-11-29
-- **Durum:** Kabul edildi (eval sonucuyla doğrulanacak)
+- **Durum:** ~~Kabul edildi~~ → **Yerini aldı:** [ADR-005](005-model-secimi-canli-olcum.md)
+
+> ⚠️ Seçilen model ilk canlı istekte `5028: deprecated on 2026-11-20` hatası verdi. Bu kaldırma kararı belgelerde yoktu. Karar, canlı ölçüme dayanan ADR-005 ile değiştirildi.
 
 ## Bağlam
 İlk taslakta `@cf/meta/llama-3.1-8b-instruct` kullanılmıştı. Cloudflare bu modeli **30 Mayıs 2026'da kullanımdan kaldırdı** (Workers AI changelog, 2026-05-08). Bu yüzden yeni bir model seçmek gerekti.

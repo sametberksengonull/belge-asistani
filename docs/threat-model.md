@@ -27,6 +27,7 @@
 | T7 | Kota tüketme (Denial of Wallet) | Dev dosyalar veya binlerce soruyla günlük kota bitirilir | Boyut sınırları (M1), toplu çağrı (M2), TOP_K=4 (M3), IP başına dakikada 20 istek (M4), `max_tokens` | Hız sınırı konum başına ve yaklaşık çalışır. Dağıtık bir saldırı kotayı yine de tüketebilir. Fatura riski yok. |
 | T8 | Hata ayrıntısı sızıntısı | Hata yığını (stack) iç yapıyı ortaya çıkarır | Genel mesaj + takip numarası. Ayrıntı sadece loga yazılır. (G4) | — |
 | T9 | Silinen verinin kalması | "Silindi" denen belge aramada çıkmaya devam eder | Vektörler de silinir (A4) | Vectorize silme işlemi eşzamansız. Kısa bir süre eski sonuç dönebilir. |
+| T11 | Model kullanımdan kalkması (erişilebilirlik) | Sağlayıcı modeli habersiz kaldırır, bütün sorular 500 döner. 2026-11-29'da **gerçekten yaşandı.** | Farklı üreticiden yedek model, sadece "model yok" hatasında otomatik geçiş, `model_yedek` uyarı logu ([ADR-005](adr/005-model-secimi-canli-olcum.md)) | Yedek model ~4 kat pahalı, kapasite düşer. İki model birden kaldırılırsa servis durur. |
 | T10 | Hassas verinin loglanması | Sorular loglara yazılır, loglar 3 gün saklanır | Logda soru metni ve anahtar yok, sadece sayılar ve durum kodları var | — |
 
 ## Bilinen sınırlamalar (sonraki sürümler)

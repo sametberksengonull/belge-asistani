@@ -13,7 +13,7 @@ POST /ask
 }
 ```
 
-> **Proje durumu:** Kod ve belgeler hazır. Canlıya alınma ve eval ölçümleri henüz yapılmadı ([durum](#proje-durumu)).
+> **Proje durumu:** Cloudflare'de canlı çalışıyor. 30 soruluk eval ölçümü henüz yapılmadı ([durum](#proje-durumu)).
 
 ## Bu projede ne gösteriliyor?
 Amaç sadece çalışan bir RAG değil. Bir yapay zekâ uygulamasını **güvenli** ve **ucuz** şekilde canlıya almanın mühendisliği:
@@ -22,7 +22,8 @@ Amaç sadece çalışan bir RAG değil. Bir yapay zekâ uygulamasını **güvenl
 |---|---|---|
 | 🏛️ **Mimari kararlar** | Kart kullanmama kısıtıyla platform seçimi, model seçimi, kapsam kararları | [ADR'ler](docs/adr/) |
 | 🔒 **Güvenlik** | Bilerek hatalı yazılmış bir ilk sürümde 17 bulgu çıkarıldı ve hepsi düzeltildi. Tehdit modeli hazırlandı. | [Denetim raporu](docs/denetim-raporu.md) · [Tehdit modeli](docs/threat-model.md) · [Kontrol listesi](docs/denetim-kontrol-listesi.md) |
-| 💸 **FinOps** | Ücretsiz katmanın kapasitesi hesaplandı: günde ~520 soru. Darboğazlar sırasıyla bulundu: önce LLM nöron kotası, ardından vektör sorgu kotası. | [Maliyet modeli](docs/cost.md) |
+| 💸 **FinOps** | Ücretsiz katmanın kapasitesi hesaplandı (günde ~850–950 soru) ve darboğaz bulundu: vektör sorgu kotası. Birim fiyatlar canlıda `usage.neurons` ile doğrulandı. | [Maliyet modeli](docs/cost.md) |
+| 🧪 **LLMOps** | Seçilen model canlıda "kaldırıldı" hatası verdi. 10 model canlı sondayla ölçüldü, yedek model mekanizması kuruldu. | [ADR-005](docs/adr/005-model-secimi-canli-olcum.md) |
 | 📏 **Kalite (eval)** | 30 soruluk test seti: doğruluk, uydurmama ve prompt injection direnci | [Eval](docs/eval.md) |
 | 🔭 **Gözlemlenebilirlik** | Her istek ve her LLM çağrısı için yapılandırılmış log (token sayıları dahil, soru metni hariç) | [`src/index.ts`](src/index.ts) |
 
@@ -38,7 +39,7 @@ flowchart LR
     I -->|metin → vektör: bge-m3| AI[Workers AI]
     I -->|en benzer 4 parça| V[(Vectorize)]
     I -->|parça metinleri| DB[(D1 / SQLite)]
-    I -->|cevap üretimi: Llama 3.1 8B| AI
+    I -->|cevap üretimi: Llama 3.1 8B, yedek: Mistral Small| AI
 ```
 
 **Soru cevaplama akışı:** Soruyu doğrula → embedding çıkar → en benzer 4 parçayı bul (yoksa LLM'e gitmeden "belgelerde yok" de) → parça metinlerini D1'den al → LLM'e "sadece bu belgelere dayan" talimatıyla gönder → cevabı kaynaklarıyla döndür.
@@ -47,7 +48,7 @@ flowchart LR
 |---|---|---|
 | Workers | API | Sunucusuz, kartsız ücretsiz katman ([ADR-002](docs/adr/002-cloudflare-free-secimi.md)) |
 | Workers AI: `bge-m3` | Embedding | Çok dilli. Türkçe belgeler için gerekli. |
-| Workers AI: `llama-3.1-8b-instruct-fp8` | Cevap üretimi | Katalogda güncel. Eski model kullanımdan kalktığı için seçildi ([ADR-004](docs/adr/004-llm-model-secimi.md)) |
+| Workers AI: `llama-3.1-8b-instruct-fp8-fast` (yedek: `mistral-small-3.1-24b`) | Cevap üretimi | Canlı sondada doğru, en hızlı ve en ucuz model. Kaldırılırsa otomatik olarak yedeğe geçilir ([ADR-005](docs/adr/005-model-secimi-canli-olcum.md)) |
 | Vectorize | Vektör deposu | Binding ile anahtarsız erişim |
 | D1 | Parça metinleri ve belge listesi | SQLite, `batch` ile atomik yazma |
 
@@ -91,6 +92,8 @@ npm run db:init                            # tabloları oluşturur
 # Gizli anahtar: uzun ve rastgele olsun
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 npx wrangler secret put API_KEY            # üretilen değeri yapıştır
+# ⚠️ PowerShell'de değeri "|" ile aktarma: sonuna görünmez \r eklenir ve anahtar asla eşleşmez.
+#    Yapıştırarak gir ya da `npx wrangler secret bulk <dosya.json>` kullan (dosyayı sonra sil).
 
 npm run typecheck
 npm run deploy
@@ -108,16 +111,16 @@ npm run logs           # canlı loglar
 > 💸 **Maliyet notu:** Bütün kaynaklar Free plan sınırları içinde. Hesapta ödeme yöntemi olmadığı için sınır aşılırsa istekler hata verir, **fatura çıkmaz**. `npm run dev` komutu da gerçek Cloudflare kaynaklarını ve günlük kotayı kullanır. Ayrıntılar: [cost.md](docs/cost.md)
 
 ## Proje durumu
-- [x] Mimari kararlar (ADR-001…004)
+- [x] Mimari kararlar (ADR-001…005)
 - [x] İlk sürümün denetimi (17 bulgu) ve düzeltilmiş kod
 - [x] Tehdit modeli v1
 - [x] Maliyet modeli v1 (tahmin)
 - [x] Eval seti (30 soru) ve betiği
 - [x] Tip kontrolü (`tsc`) ve paketleme denemesi (`wrangler deploy --dry-run`): 0 hata, paket 9 KiB
-- [ ] Cloudflare'e canlıya alma
+- [x] Cloudflare'e canlıya alma ve duman testi (yetki, doğrulama, doğru cevap, "belgede yok" cevabı)
 - [ ] Eval sonuçları → [eval.md](docs/eval.md)
-- [ ] Maliyet modeli v2 (gerçek token loglarıyla)
-- [ ] Benzerlik skoru eşiği, kullanıcı bazlı yetki, web arayüzü
+- [ ] Maliyet modeli v2 (gerçek token ve nöron loglarıyla)
+- [ ] Sadece cevapta kullanılan kaynakları listelemek, benzerlik skoru eşiği, kota dolunca 503, kullanıcı bazlı yetki, web arayüzü
 
 ## Klasör yapısı
 ```
@@ -133,4 +136,4 @@ vaka-calismasi/          Denetlenen hatalı ilk sürüm (çalıştırılmaz)
 
 ---
 
-**English summary:** A serverless RAG (retrieval-augmented generation) API on Cloudflare Workers, Workers AI, Vectorize and D1, designed to run on the free tier with no payment method attached. The repo documents the engineering around it: architecture decision records, a security audit of a deliberately flawed first version (17 findings, all fixed), a threat model including prompt injection, a cost model that estimates free-tier capacity (~520 questions/day) and identifies its bottlenecks, and a 30-question evaluation set covering accuracy, hallucination refusal and injection resistance.
+**English summary:** A serverless RAG (retrieval-augmented generation) API on Cloudflare Workers, Workers AI, Vectorize and D1, designed to run on the free tier with no payment method attached. The repo documents the engineering around it: architecture decision records, a security audit of a deliberately flawed first version (17 findings, all fixed), a threat model including prompt injection, a cost model that estimates free-tier capacity (~850–950 questions/day) with unit prices verified live, a model-deprecation incident handled with a live probe of 10 models and an automatic fallback model, and a 30-question evaluation set covering accuracy, hallucination refusal and injection resistance.

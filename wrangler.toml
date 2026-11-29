@@ -20,7 +20,7 @@ index_name = "belge-index"
 [[d1_databases]]
 binding = "DB"
 database_name = "belge-db"
-database_id = "BURAYA-D1-DATABASE-ID"
+database_id = "fd236128-d7f1-46e9-b87c-f8b7304e9bb8"
 
 # M4: Hız sınırı: IP başına dakikada 20 istek (Wrangler 4.36.0 veya üstü gerekir)
 [[ratelimits]]

@@ -1,11 +1,12 @@
-# Maliyet Modeli v1: Ücretsiz katman günde ne kadar yük kaldırır?
+# Maliyet Modeli v1.1: Ücretsiz katman günde ne kadar yük kaldırır?
 
-> **Durum:** Tahmin (v1). Sayılar Cloudflare'in Kasım 2026 fiyat sayfalarına ve aşağıdaki varsayımlara dayanıyor. Canlıya alındıktan sonra Workers Logs'taki gerçek token sayılarıyla (`olay: "llm"` logu) **v2** hazırlanacak.
+> **Durum:** Birim fiyatlar **canlı ölçümle doğrulandı.** Cloudflare her cevapta harcanan nöron miktarını (`usage.neurons`) döndürüyor ve ölçülen değerler fiyat sayfasıyla birebir tuttu ([ADR-005](adr/005-model-secimi-canli-olcum.md)). Soru başına token sayıları ise hâlâ varsayım. Bunlar `olay: "llm"` logundaki `noron` alanıyla ölçülerek **v2**'de güncellenecek.
 
 ## Sonuç (özet)
 - **Aylık maliyet: 0 TL.** Hesapta ödeme yöntemi yok, bu yüzden fatura çıkması teknik olarak mümkün değil.
-- **Pratik kapasite: günde ~520 soru.**
-- **Darboğaz: Workers AI'ın günlük nöron kotası.** Hemen arkasından Vectorize'ın aylık sorgu kotası geliyor (~850–940 soru/gün). Daha ucuz bir model kullanılırsa ([ADR-004](adr/004-llm-model-secimi.md)) darboğaz Vectorize'a kayar.
+- **Pratik kapasite: günde ~850–950 soru.**
+- **Darboğaz: Vectorize'ın aylık sorgu kotası.** LLM nöron kotası (~1.000 soru/gün) hemen arkasından geliyor.
+- **Risk:** Yedek modele geçilirse ([ADR-005](adr/005-model-secimi-canli-olcum.md)) kapasite günde **~235 soruya** düşer.
 
 ## Varsayımlar
 | Varsayım | Değer | Nasıl doğrulanacak? |
@@ -13,25 +14,26 @@
 | Türkçede karakter/token oranı | ~3,5 | `olay: "llm"` logundaki `girdiToken` |
 | Soru başına LLM girdisi | ~1.100 token (sistem talimatı + 4 parça × 800 karakter + soru) | Aynı log |
 | Soru başına LLM çıktısı | ~150 token (ortalama), en fazla 512 | `ciktiToken` |
-| Saklanan parça sayısı | 1.000–4.000 | `GET /documents` → `chunk_count` toplamı |
+| Saklanan parça sayısı | 1.000–4.000 (şu an 6) | `npx wrangler vectorize info belge-index` |
 
 ## Servis servis hesap
 
 ### 1. Workers AI: günlük 10.000 nöron
-Model: `llama-3.1-8b-instruct-fp8` (girdi 13.778, çıktı 26.128 nöron / 1M token). Embedding: `bge-m3` (1.075 nöron / 1M token).
+Birincil model: `llama-3.1-8b-instruct-fp8-fast` (girdi 4.119, çıktı 34.868 nöron / 1M token). Embedding: `bge-m3` (1.075 nöron / 1M token).
 
 | İşlem | Hesap | Nöron |
 |---|---|---|
 | Soru: embedding | 20 token × 1.075 / 1M | ~0,02 |
-| Soru: LLM girdisi | 1.100 × 13.778 / 1M | ~15,2 |
-| Soru: LLM çıktısı | 150 × 26.128 / 1M | ~3,9 |
-| **Soru başına toplam** | | **~19,1** |
-| En kötü durum (512 çıktı tokenı) | 15,2 + 13,4 | ~28,6 |
+| Soru: LLM girdisi | 1.100 × 4.119 / 1M | ~4,5 |
+| Soru: LLM çıktısı | 150 × 34.868 / 1M | ~5,2 |
+| **Soru başına toplam** | | **~9,8** |
+| En kötü durum (512 çıktı tokenı) | 4,5 + 17,9 | ~22,4 |
+| Yedek modelle (mistral-small-3.1-24b) | 1.100 × 31.876 / 1M + 150 × 50.488 / 1M | ~42,6 |
 | En büyük belgeyi yükleme (50.000 karakter, örtüşmeyle ~16.300 token) | 16.300 × 1.075 / 1M | ~17,5 |
 
-→ Günde **~520 soru** (ortalama), en kötü durumda **~350 soru**. Bir belge yüklemenin maliyeti yaklaşık tek bir soru kadar.
+→ Birincil modelle günde **~1.000 soru**. En kötü durumda ~445, yedek modelle ~235.
 
-**Gözlem:** Maliyetin ~%80'i LLM **girdisinden** geliyor. Bu yüzden en etkili tasarruf yolları şunlar: `TOP_K` değerini düşürmek, parça boyutunu küçültmek ya da girdi fiyatı düşük bir model kullanmak. Hepsi kaliteyi etkileyebileceği için eval ile ölçülmeli.
+**Canlı ölçüm (kısa test sorusu, 181 girdi + 30 çıktı tokenı):** 1,79 nöron. Hesap: 181 × 4.119 / 1M + 30 × 34.868 / 1M = 1,79 ✓
 
 ### 2. Vectorize: ayda 30M sorgulanan boyut, toplam 5M saklanan boyut
 Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan vektör sayısı) × boyut`
@@ -39,6 +41,8 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 - **Saklama:** 5.000.000 / 1.024 = en fazla **~4.880 parça** (~3,4 milyon karakter, yaklaşık 68 tam boy belge).
 - **Sorgu (1.000 parça saklıyken):** (S + 1.000) × 1.024 ≤ 30M → S ≤ 28.300/ay → **~940 soru/gün**
 - **Sorgu (4.000 parça saklıyken):** S ≤ 25.300/ay → **~840 soru/gün**
+
+**Gözlem:** Yeni yüklenen vektörlerin aranabilir hâle gelmesi canlıda **~2,5 dakika** sürdü (eşzamansız işleme).
 
 ### 3. Diğerleri (darboğaz değil)
 | Servis | Ücretsiz sınır | Bizim kullanımımız |
@@ -62,13 +66,13 @@ Cloudflare'in formülü: `sorgulanan boyut = (aylık sorgu sayısı + saklanan v
 **İyileştirme fikri:** Kota hatalarını tanıyıp kullanıcıya `503` ve "günlük kapasite doldu" mesajı döndürmek.
 
 ## Karşılaştırma: Ücretli plana geçilseydi?
-Soru başına ~19,1 nöron × $0,011 / 1.000 nöron ≈ **$0,0002 / soru**. Yani 10.000 soru yaklaşık $2 tutar. Kartsız çalışma kararının bedeli para değil, **kapasite tavanı**.
+Soru başına ~9,8 nöron × $0,011 / 1.000 nöron ≈ **$0,0001 / soru**. Yani 10.000 soru yaklaşık $1 tutar. Kartsız çalışma kararının bedeli para değil, **kapasite tavanı**.
 
 ## Güncellenmesi gerekenler
-- [ ] Rate Limiting binding'inin Free planda kullanılabildiğini deploy sırasında doğrula.
-- [ ] `-fp8-fast` model adını dene. Çalışırsa kapasite ~1.000 soru/gün olur ([ADR-004](adr/004-llm-model-secimi.md)).
+- [x] Rate Limiting binding'i Free planda kabul edildi (2026-11-29 deploy).
+- [x] Birim fiyatlar canlı ölçümle doğrulandı (`usage.neurons`).
 - [ ] 1 Aralık 2026'da Workers Logs'un fiyatlandırması değişiyor. Free plandaki yeni sınırı kontrol et.
-- [ ] Gerçek token sayılarıyla v2 tablosunu hazırla.
+- [ ] Gerçek token ve nöron loglarıyla v2 tablosunu hazırla (eval çalıştırmasından sonra).
 
 ## Kaynaklar
 - [Workers AI fiyatlandırma](https://developers.cloudflare.com/workers-ai/platform/pricing/)

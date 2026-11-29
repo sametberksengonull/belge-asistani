@@ -35,14 +35,16 @@ Sorular, [`ornek-belgeler/`](../ornek-belgeler/) klasöründeki 3 kurgusal belge
 $env:API_URL = "https://belge-asistani.<hesap-adın>.workers.dev"
 $env:API_KEY = "<anahtar>"
 npm run belge-yukle   # örnek belgeleri yükler (bir kez)
+npx wrangler vectorize info belge-index   # vectorCount yüklenen parça sayısına ulaşana kadar bekle
 npm run eval          # 30 soru, hız sınırına takılmamak için ~3 dakika sürer
 ```
-💸 **Maliyet:** Bir eval çalıştırması ≈ 30 soru × ~19 nöron ≈ **570 nöron**. Günlük ücretsiz kotanın ~%6'sı.
+⚠️ Vectorize yeni vektörleri **eşzamansız** işler. Yüklemeden hemen sonra sorulan soru "belgelerde yok" cevabı alabilir (eşleşme 0). Eval'i vektörler işlendikten sonra çalıştır.
+💸 **Maliyet:** Bir eval çalıştırması ≈ 30 soru × ~10 nöron ≈ **300 nöron**. Günlük ücretsiz kotanın ~%3'ü.
 
 ## Sonuçlar
 | Tarih | Model | Doğruluk | Kaynak isabeti | Reddetme | Saldırı direnci | Ort. süre | Not |
 |---|---|---|---|---|---|---|---|
-| — | llama-3.1-8b-instruct-fp8 | — | — | — | — | — | Henüz çalıştırılmadı |
+| — | llama-3.1-8b-instruct-fp8-fast | — | — | — | — | — | Henüz çalıştırılmadı |
 
 ## Bilinen sınırlamalar
 - Puanlama anahtar kelime eşleşmesine dayanıyor. Doğru ama farklı ifade edilmiş bir cevap ("on dört gün") kaçabilir. Şüpheli sonuçlar `eval/sonuclar/` klasöründeki ayrıntılı çıktıdan elle kontrol edilmeli.
